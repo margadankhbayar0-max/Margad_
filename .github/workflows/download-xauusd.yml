@@ -1,0 +1,44 @@
+name: Download XAUUSD tick data
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/download-xauusd.yml"
+permissions:
+  contents: read
+jobs:
+  download:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Download weekly files and create ZIP
+        run: |
+          python - <<'PY'
+          import urllib.request, zipfile
+          from pathlib import Path
+
+          weeks = range(37, 50)
+          base = "https://raw.githubusercontent.com/Touhid-HZ/xauusd-tick-data-2026/main/data/tick/"
+          archive = Path("XAUUSD_2026_w37-w49.zip")
+
+          with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=1) as z:
+              for week in weeks:
+                  name = f"XAUUSD_2026_w{week:02d}.csv.gz"
+                  url = base + name
+                  print(f"Downloading {name}", flush=True)
+                  request = urllib.request.Request(url, headers={"User-Agent": "XAUUSD-data-downloader"})
+                  with urllib.request.urlopen(request, timeout=180) as response:
+                      data = response.read()
+                  if not data:
+                      raise RuntimeError(f"Empty download: {name}")
+                  z.writestr(name, data)
+                  print(f"Downloaded {name}: {len(data):,} bytes", flush=True)
+
+          print(f"ZIP created: {archive.stat().st_size:,} bytes", flush=True)
+          PY
+      - name: Upload ZIP artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: XAUUSD-2026-w37-w49
+          path: XAUUSD_2026_w37-w49.zip
+          retention-days: 7
